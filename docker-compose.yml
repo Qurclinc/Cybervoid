@@ -1,0 +1,123 @@
+version: '3.3'
+
+services:
+
+  storage:
+    image: dxflrs/garage:v2.3.0
+    container_name: Cybervoid-Garage
+    ports:
+      - "3900:3900" # S3 API
+      - "3901:3901" # RPC backend
+      - "3902:3902" # Web site hosting
+      - "3903:3903" # Admin API
+    volumes:
+      - ./s3/garage.toml:/etc/garage.toml:ro
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    networks:
+      - cybervoid
+
+  garage-webui:
+    image: khairul169/garage-webui:latest
+    container_name: Cybervoid-Garage-Webui
+    restart: unless-stopped
+    ports:
+      - "3909:3909" # Web UI Access Port
+    environment:
+      # Option B: Direct connection parameters using internal Docker DNS
+      - API_BASE_URL=http://storage:3903
+      - API_ADMIN_KEY=91937e4e33a602f0986189f44ab8c1537dd26390e04a5cce6e63fe4a9f887a18
+      - S3_ENDPOINT_URL=http://storage:3900
+      - S3_REGION=garage
+      # Optional: Secure your Web UI log-in (Plaintext or bcrypt hash)
+      # - AUTH_USER_PASS=admin:aboba123
+    volumes:
+      - ./s3/garage.toml:/etc/garage.toml:ro
+    depends_on:
+      - storage
+    networks:
+      - cybervoid
+
+
+  postgres:
+    container_name: Cybervoid-PG
+    image: postgres:alpine
+    env_file:
+      - .env
+    ports:
+      - 5432:5432
+    volumes:
+      - pgdata:/var/lib/postgresql/data/pgdata
+    healthcheck:
+      # $$ — переменные контейнера (из .env), а не compose
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 5s
+      timeout: 10s
+      retries: 5
+    networks:
+      - cybervoid
+
+
+  pgadmin:
+    container_name: CybevoidPG-Admin
+    image: dpage/pgadmin4
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=aboba@example.com
+      - PGADMIN_DEFAULT_PASSWORD=aboba123
+    ports:
+      - 5050:80
+    networks:
+      - cybervoid
+
+  backend:
+    container_name: Cybervoid-Backend
+    build: ./server
+    env_file:
+      - .env
+    # Наружу не публикуется: доступ только через nginx фронтенда (/api, /api/v1/ws)
+    expose:
+      - "8000"
+    volumes:
+      # Ключи S3 (secrets.json) переживают пересоздание контейнера
+      - app-secrets:/etc/secrets
+    depends_on:
+      postgres:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    # Пока в Garage не применён layout (init-garage.sh), бэкенд падает на создании бакетов — перезапускаемся
+    restart: unless-stopped
+    networks:
+      - cybervoid
+
+  frontend:
+    container_name: Cybervoid-Frontend
+    build: ./client
+    ports:
+      - "3000:3000"
+    environment:
+      # Домен веб-хостинга бакетов Garage (подставляется в шаблон nginx для /media/)
+      - GARAGE_WEB_DOMAIN=${GARAGE_WEB_DOMAIN}
+    depends_on:
+      - backend
+      - storage
+    restart: unless-stopped
+    networks:
+      - cybervoid
+
+
+volumes:
+  garage-meta:
+  garage-data:
+  pgdata:
+  app-secrets:
+    driver: local
+
+networks:
+  cybervoid:

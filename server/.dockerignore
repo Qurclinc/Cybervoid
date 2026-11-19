@@ -1,0 +1,7 @@
+test
+.venv
+.env
+secrets.json
+__pycache__
+*.py[oc]
+.pytest_cache
