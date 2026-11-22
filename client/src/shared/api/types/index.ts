@@ -36,4 +36,4 @@ export type {
   DashboardTotals,
   DashboardStatistics,
   DashboardStatisticsParams,
-} from './admin'
+} from './dashboard'

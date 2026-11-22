@@ -60,7 +60,7 @@ const PRESETS = [
 ] as const
 
 /** Админ-панель со статистикой сообщений и публикаций за период + экспорт PDF */
-export function AdminPage() {
+export function DashboardPage() {
   const me = useMe()
   const toast = useToast()
   const staff = isStaff(me)

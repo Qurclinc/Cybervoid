@@ -37,7 +37,7 @@ export function LoginForm() {
   }
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
-      <AuthHeader title="Вход в Cybervoid" sub="// с возвращением в пустоту" />
+      <AuthHeader title="Вход в Cybervoid" sub="// с возвращением" />
       {error && <Notice tone="error">{error}</Notice>}
       <div className="flex flex-col gap-3.5">
         <Input label="Email или имя пользователя" leftIcon="at-sign" value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoFocus error={error ? ' ' : undefined} />

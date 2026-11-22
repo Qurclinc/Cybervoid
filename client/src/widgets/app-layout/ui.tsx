@@ -46,7 +46,7 @@ export function Sidebar({ collapsed = false }: { collapsed?: boolean }) {
     { to: '/friends', label: 'Друзья', icon: 'users', badge: relations.incoming.length },
     { to: '/chats', label: 'Сообщения', icon: 'message-circle', badge: totalUnread(activity) },
     { to: '/settings', label: 'Настройки', icon: 'settings' },
-    ...(isStaff(me) ? [{ to: '/admin', label: 'Админка', icon: 'bar-chart-3' as const }] : []),
+    ...(isStaff(me) ? [{ to: '/dashboard', label: 'Статистика', icon: 'bar-chart-3' as const }] : []),
   ]
   const compose = () => navigate(`/users/${me.id}?compose=1`)
   return (

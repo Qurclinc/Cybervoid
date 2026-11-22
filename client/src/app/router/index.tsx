@@ -7,7 +7,7 @@ import { ProfilePage } from '@/pages/profile'
 import { FriendsPage } from '@/pages/friends'
 import { ChatsPage } from '@/pages/chats'
 import { SettingsPage } from '@/pages/settings'
-import { AdminPage } from '@/pages/admin'
+import { DashboardPage } from '@/pages/dashboard'
 import { NotFoundPage } from '@/pages/not-found'
 import { Wordmark, LogoMark } from '@/shared/ui'
 import { matchPath, navigate, useLocation } from '@/shared/lib'
@@ -31,7 +31,7 @@ function AppLoader() {
       </div>
       <div className="flex flex-col items-center gap-2.5">
         <Wordmark className="text-h1" />
-        <span className="font-mono text-mono text-fg-muted">инициализация пустоты…</span>
+        <span className="font-mono text-mono text-fg-muted">инициализация…</span>
       </div>
       <div className="h-[3px] w-60 overflow-hidden rounded-sm bg-line-default">
         <div className="h-full w-2/5 animate-shimmer rounded-sm bg-[linear-gradient(90deg,#7dcfff,#bb9af7,#7dcfff)] bg-size-[200%_100%]" />
@@ -59,7 +59,7 @@ const ROUTES: RouteDef[] = [
   { path: '/friends', render: () => <AppLayout><FriendsPage /></AppLayout> },
   { path: '/chats/:chatId?', render: (p) => <AppLayout collapsed bare><ChatsPage chatId={p.chatId ?? null} /></AppLayout> },
   { path: '/settings/:section?', render: (p) => <AppLayout bare><SettingsPage section={p.section ?? 'profile'} /></AppLayout> },
-  { path: '/admin', render: () => <AppLayout><AdminPage /></AppLayout> },
+  { path: '/dashboard', render: () => <AppLayout><DashboardPage /></AppLayout> },
 ]
 
 /** Карта маршрутов и гарды: гость → /login, авторизованный на /login → / */

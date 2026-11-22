@@ -53,7 +53,7 @@ export function FeedRail() {
           <p className="text-body text-fg-muted">Пока никого. <Link to="/friends?tab=search" className="text-accent-blue hover:underline">Найти людей →</Link></p>
         )}
       </Card>
-      <p className="text-center font-mono text-caption text-fg-disabled">cybervoid v0.1 · курсовой проект · 2026</p>
+      <p className="text-center font-mono text-caption text-fg-disabled">cybervoid v0.1</p>
     </aside>
   )
 }
