@@ -30,4 +30,4 @@ docker compose exec -T storage /garage layout apply --version 1 || true
 echo "==> Starting the whole stack"
 docker compose up -d --build
 
-echo "==> Done. Open http://localhost:3000 (or http://<IP этого компьютера>:3000 с других устройств)"
+echo "==> Done"

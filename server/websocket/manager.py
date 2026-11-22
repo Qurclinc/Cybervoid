@@ -7,6 +7,10 @@ class ConnectionManager:
         # Словарь. Ключом служит ID пользователя, значение — список его открытых сокетов
         self.active_connections: Dict[uuid.UUID, List[WebSocket]] = {}
 
+    def is_online(self, user_id: uuid.UUID) -> bool:
+        """Проверяет, есть ли у пользователя хотя бы одно активное WebSocket-подключение"""
+        return bool(self.active_connections.get(user_id))
+
     async def connect(self, websocket: WebSocket, user_id: uuid.UUID):
         await websocket.accept()
         if user_id not in self.active_connections:

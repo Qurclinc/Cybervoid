@@ -79,6 +79,10 @@ class UserIsBlocked(UserException):
     status_code = status.HTTP_400_BAD_REQUEST
     detail = "Вы находитесь в чёрном списке у пользователя"
 
+class MessagePrivacyRestricted(UserException):
+    status_code = status.HTTP_403_FORBIDDEN
+    detail = "Пользователь ограничил круг лиц, которые могут ему писать"
+
 class UserNotBlocked(UserException):
     status_code = status.HTTP_404_NOT_FOUND
     detail = "Пользователь не заблокирован"

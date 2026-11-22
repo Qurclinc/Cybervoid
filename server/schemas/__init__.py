@@ -2,7 +2,7 @@
 Схемы Pydantic для удобного взаимодействия и передачи параметров
 """
 
-from admin import Period
+from .admin import Period, DailyStatPoint, DashboardTotals, DashboardStatistics
 from .user import (
     UserCreate, UserPublic, UserPublicShort, UserUpdate, UserChangeRole,
     UserRegister, UserLogin, UserAccountStatus, UserUpdateAvatar

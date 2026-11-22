@@ -14,6 +14,18 @@ export interface UserPublicShort {
 export interface UserPublic extends UserPublicShort {
   bio: string | null
   role: Role
+  /** Активна ли учётная запись (false — забанен администратором) */
+  is_active?: boolean
+  /** Может ли текущий пользователь писать этому пользователю (с учётом privacy_messages) */
+  can_message?: boolean
+  /** Статус «в сети» (null — скрыт настройками privacy_status) */
+  is_online?: boolean | null
+  /** Время последней активности (null — скрыто или ещё не заходил) */
+  last_seen_at?: string | null
+  /** Возвращается для собственного профиля (/user/me) */
+  privacy_messages?: MessagePrivacy | null
+  /** Возвращается для собственного профиля (/user/me) */
+  privacy_status?: StatusPrivacy | null
 }
 
 /** Профиль по ID: полный или краткий (если пользователь заблокировал запрашивающего) */

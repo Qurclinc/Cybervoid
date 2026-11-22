@@ -19,8 +19,9 @@ from core.exceptions import (
     SelfBlock, UserAlreadyBlocked, UserNotBlocked, UserIsBlocked,
     FriendshipRequestSent, SelfFriendshipRequest, InvalidFriendshipRequest
 )
-from core.enums import Role, FriendshipStatus, ChatType
+from core.enums import Role, FriendshipStatus, ChatType, MessagePrivacy, StatusPrivacy
 from security.security import get_password_hash, verify_password_hash
+from websocket.manager import ws_manager
 from .media_service import media_service
 from .chat_service import chat_service
 
@@ -98,7 +99,9 @@ class UserService:
             else:
                 print(f"Database Integrity Error: {str(ex.orig)}") 
                 raise AppException()
-        return UserPublic.model_validate(user)
+        public = UserPublic.model_validate(user)
+        public.is_online = ws_manager.is_online(user.id)
+        return public
     
     async def get_user(
         self,
@@ -107,7 +110,7 @@ class UserService:
         session: AsyncSession
     ) -> UserPublic | UserPublicShort:
         """Осуществляет запрос к базе данных за получением информации о пользователе и возвращает
-        ту информацию, которую запрашивающий может получить
+        ту информацию, которую запрашивающий может получить с учётом блокировок и приватности
 
         Аргументы:
             requester (User): Тот, кто делает запрос на получение данных пользователя
@@ -124,10 +127,46 @@ class UserService:
         if not(user):
             raise UserNotFound()
         
-        is_blocked = await crud_block.read(target_id, requester.id, session)
-        if is_blocked:
-            return UserPublicShort.model_validate(user)
-        return UserPublic.model_validate(user)
+        is_self = requester.id == user.id
+        if not is_self:
+            is_blocked = await crud_block.read(target_id, requester.id, session)
+            if is_blocked:
+                return UserPublicShort.model_validate(user)
+        
+        is_friend = False
+        if not is_self and (
+            user.privacy_messages == MessagePrivacy.FRIENDS
+            or user.privacy_status == StatusPrivacy.FRIENDS
+        ):
+            rel = await crud_friendship.get_relationship(requester.id, user.id, session)
+            is_friend = bool(rel and rel.status == FriendshipStatus.ACCEPTED)
+        
+        if is_self:
+            can_message = True
+            can_see_status = True
+        else:
+            if user.privacy_messages == MessagePrivacy.EVERYONE:
+                can_message = True
+            elif user.privacy_messages == MessagePrivacy.FRIENDS:
+                can_message = is_friend
+            else:
+                can_message = False
+            
+            if user.privacy_status == StatusPrivacy.EVERYONE:
+                can_see_status = True
+            elif user.privacy_status == StatusPrivacy.FRIENDS:
+                can_see_status = is_friend
+            else:
+                can_see_status = False
+        
+        public = UserPublic.model_validate(user)
+        public.can_message = can_message
+        public.is_online = ws_manager.is_online(user.id) if can_see_status else None
+        public.last_seen_at = user.last_seen_at if can_see_status else None
+        if not is_self:
+            public.privacy_messages = None
+            public.privacy_status = None
+        return public
         
     async def update_user(
         self,
@@ -162,7 +201,9 @@ class UserService:
                 print(f"Database Integrity Error: {str(ex.orig)}") 
                 raise AppException()
             
-        return UserPublic.model_validate(result)
+        public = UserPublic.model_validate(result)
+        public.is_online = ws_manager.is_online(result.id)
+        return public
         
     async def update_avatar(
         self,
@@ -181,7 +222,9 @@ class UserService:
         
         if old_storage_key:
             background_tasks.add_task(media_service.delete_avatar, old_storage_key)
-        return UserPublic.model_validate(requester)
+        public = UserPublic.model_validate(requester)
+        public.is_online = ws_manager.is_online(requester.id)
+        return public
         
     async def delete_user(
         self,

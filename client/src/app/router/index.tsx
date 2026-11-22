@@ -7,6 +7,7 @@ import { ProfilePage } from '@/pages/profile'
 import { FriendsPage } from '@/pages/friends'
 import { ChatsPage } from '@/pages/chats'
 import { SettingsPage } from '@/pages/settings'
+import { AdminPage } from '@/pages/admin'
 import { NotFoundPage } from '@/pages/not-found'
 import { Wordmark, LogoMark } from '@/shared/ui'
 import { matchPath, navigate, useLocation } from '@/shared/lib'
@@ -58,6 +59,7 @@ const ROUTES: RouteDef[] = [
   { path: '/friends', render: () => <AppLayout><FriendsPage /></AppLayout> },
   { path: '/chats/:chatId?', render: (p) => <AppLayout collapsed bare><ChatsPage chatId={p.chatId ?? null} /></AppLayout> },
   { path: '/settings/:section?', render: (p) => <AppLayout bare><SettingsPage section={p.section ?? 'profile'} /></AppLayout> },
+  { path: '/admin', render: () => <AppLayout><AdminPage /></AppLayout> },
 ]
 
 /** Карта маршрутов и гарды: гость → /login, авторизованный на /login → / */

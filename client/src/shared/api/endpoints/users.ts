@@ -1,5 +1,6 @@
 import { http, segment, type RequestOptions } from '../http'
 import type {
+  Role,
   UUID,
   UserProfile,
   UserPublic,
@@ -50,4 +51,18 @@ export const usersApi = {
    */
   getById: (userId: UUID, options?: RequestOptions) =>
     http.get<UserProfile>(`/user/${segment(userId)}`, options),
+
+  /**
+   * Забанить / разбанить пользователя (переключение is_active). Доступно ADMIN/OWNER для младших ролей
+   * @throws 403 — недостаточно прав; 404 — пользователь не найден
+   */
+  toggleBan: (userId: UUID, options?: RequestOptions) =>
+    http.post<UserProfile>(`/user/${segment(userId)}/ban`, options),
+
+  /**
+   * Изменить роль пользователя (повысить до ADMIN / разжаловать до USER). Доступно OWNER
+   * @throws 400 — нарушение прав владельца; 403 — недостаточно прав; 404 — пользователь не найден
+   */
+  changeRole: (userId: UUID, role: Role, options?: RequestOptions) =>
+    http.put<UserPublic>(`/user/${segment(userId)}/role`, { json: { role }, ...options }),
 }

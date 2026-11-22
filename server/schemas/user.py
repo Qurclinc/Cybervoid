@@ -1,3 +1,4 @@
+import datetime as dt
 import uuid
 from typing import Annotated
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator, field_validator
@@ -57,6 +58,12 @@ class UserPublicShort(BaseModel):
 class UserPublic(UserPublicShort):
     bio: str | None = None
     role: Role
+    is_active: bool = True
+    can_message: bool = True
+    is_online: bool | None = None
+    last_seen_at: dt.datetime | None = None
+    privacy_messages: MessagePrivacy | None = None
+    privacy_status: StatusPrivacy | None = None
     
 class UserUpdate(BaseModel):
     email: EmailStr | None = None

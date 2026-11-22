@@ -5,9 +5,10 @@ from fastapi import BackgroundTasks
 from sqlalchemy import exc
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.enums import ChatType, Role, ChatMemberRole
+from core.enums import ChatType, Role, ChatMemberRole, MessagePrivacy, FriendshipStatus
 from core.exceptions import (
-    AppException, UserIsBlocked, MessageNotFound, NoPermission, InvalidAttachment
+    AppException, UserIsBlocked, MessageNotFound, NoPermission, InvalidAttachment,
+    MessagePrivacyRestricted
 )
 from db.models import Message, User
 from schemas import MessageCreate, MessageUpdate, MessageCreatePublic
@@ -18,6 +19,8 @@ from crud.crud_message import crud_messages
 from crud.crud_block import crud_block
 from crud.crud_chat_member import crud_chat_member
 from crud.crud_attachment import crud_attachment
+from crud.crud_user import crud_user
+from crud.crud_friendship import crud_friendship
 
 #TODO: Самый большой претендент на вынос в отдельный микросервис на Go с использованием очередей. 
 class MessageService():
@@ -40,6 +43,7 @@ class MessageService():
             ChatNotFoundError: Чата не существует
             UserNotInChat: Пользователь не принадлежит к чату
             UserIsBlocked: Отправитель заблокирован получателем (в контексте личных сообщений)
+            MessagePrivacyRestricted: Получатель ограничил входящие сообщения настройками приватности
             InvalidAttachment: Чужое, несуществующее или уже прикреплённое вложение
             AppException: Внутренняя ошибка приложения
             
@@ -85,8 +89,18 @@ class MessageService():
                 if member.user_id != requester.id
             ]
             # Собеседника может не быть, если его аккаунт удалён
-            if other_members and await crud_block.read(other_members[0].user_id, requester.id, session):
-                raise UserIsBlocked()
+            if other_members:
+                other_id = other_members[0].user_id
+                if await crud_block.read(other_id, requester.id, session):
+                    raise UserIsBlocked()
+                other_user = await crud_user.read(other_id, session)
+                if other_user:
+                    if other_user.privacy_messages == MessagePrivacy.NOBODY:
+                        raise MessagePrivacyRestricted()
+                    if other_user.privacy_messages == MessagePrivacy.FRIENDS:
+                        rel = await crud_friendship.get_relationship(requester.id, other_id, session)
+                        if not (rel and rel.status == FriendshipStatus.ACCEPTED):
+                            raise MessagePrivacyRestricted()
             
         raise AppException()
         

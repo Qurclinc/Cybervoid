@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from services.user_service import user_service
 from core.config import settings
 from security.dependencies import auth, COOKIE_NAME
-from schemas import UserPublic, UserUpdate, UserPublicShort
+from schemas import UserPublic, UserUpdate, UserPublicShort, UserChangeRole
 from db.db_helper import db_helper
 from db.models import User
 
@@ -98,6 +98,45 @@ async def upload_avatar(
     current_user: User = Depends(auth)
 ) -> UserPublic:
     return await user_service.update_avatar(current_user, file, background_tasks, session)
+
+
+@router.post(
+    "/{target_id}/ban",
+    summary="Забанить или разбанить пользователя",
+    description="Переключает состояние учётной записи (is_active). Доступно администраторам и владельцу для младших по роли.",
+    responses={
+        403: {"description": "Недостаточно прав для этой операции"},
+        404: {"description": "Пользователь не найден"}
+    }
+)
+async def toggle_user_ban(
+    target_id: uuid.UUID,
+    current_user: User = Depends(auth),
+    session: AsyncSession = Depends(db_helper.get_session)
+) -> UserPublic | UserPublicShort:
+    await user_service.toggle_ban(current_user, target_id, session)
+    return await user_service.get_user(current_user, target_id, session)
+
+
+@router.put(
+    "/{target_id}/role",
+    summary="Изменить роль пользователя",
+    description="Повышение до администратора или понижение до обычного пользователя. Доступно владельцу (OWNER).",
+    responses={
+        400: {"description": "Нарушение прав владельца"},
+        403: {"description": "Недостаточно прав для этой операции"},
+        404: {"description": "Пользователь не найден"}
+    }
+)
+async def change_user_role(
+    target_id: uuid.UUID,
+    role_data: UserChangeRole,
+    current_user: User = Depends(auth),
+    session: AsyncSession = Depends(db_helper.get_session)
+) -> UserPublic:
+    updated = await user_service.change_role(current_user, target_id, role_data, session)
+    result = await user_service.get_user(current_user, target_id, session)
+    return result if isinstance(result, UserPublic) else updated
 
 
 @router.get(

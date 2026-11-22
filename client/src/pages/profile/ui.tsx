@@ -1,7 +1,8 @@
+import { useEffect } from 'react'
 import { isApiError, isFullProfile, usersApi } from '@/shared/api'
 import { useMe } from '@/entities/session'
 import { otherId, useRelation, useRelations } from '@/entities/friendship'
-import { UserAvatar, useUser } from '@/entities/user'
+import { primeUser, UserAvatar, useUser } from '@/entities/user'
 import { ProfileHeader } from '@/widgets/profile-header'
 import { PostFeed } from '@/widgets/post-feed'
 import { Button, Card, EmptyState, Icon, Skeleton } from '@/shared/ui'
@@ -52,7 +53,11 @@ export function ProfilePage({ userId }: { userId: string }) {
   const isMe = userId === me.id
   const preview = isMe && search.get('preview') === '1'
   const rel = useRelations(me.id)
-  const { data: user, error, loading } = useAsync((signal) => (isMe ? Promise.resolve(me) : usersApi.getById(userId, { signal })), [userId, isMe, me])
+  const { data: user, error, loading, setData: setUser } = useAsync((signal) => (isMe ? Promise.resolve(me) : usersApi.getById(userId, { signal })), [userId, isMe, me])
+
+  useEffect(() => {
+    if (user) primeUser(user)
+  }, [user])
 
   if (loading)
     return (
@@ -80,7 +85,12 @@ export function ProfilePage({ userId }: { userId: string }) {
           <Button variant="secondary" size="sm" icon="x" onClick={() => navigate(`/users/${me.id}`, { replace: true })}>Выйти из превью</Button>
         </div>
       )}
-      <ProfileHeader user={user} preview={preview} friendsCount={isMe ? rel.friends.length : undefined} />
+      <ProfileHeader
+        user={user}
+        preview={preview}
+        friendsCount={isMe ? rel.friends.length : undefined}
+        onUserUpdated={(updated) => setUser(updated)}
+      />
       {restricted ? (
         <EmptyState icon="lock" tone="red" title="Профиль недоступен" text="Пользователь ограничил доступ к своей странице. Публикации и личные сообщения скрыты." />
       ) : (

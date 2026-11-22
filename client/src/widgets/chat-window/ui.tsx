@@ -3,13 +3,13 @@ import { chatsApi, ChatMemberRole, isApiError, isFullProfile, messagesApi, PAGE_
 import { RoleBadge, chatActivity, chatPerms, isGroup, notifyChatsChanged, useChatTitle, useMembers } from '@/entities/chat'
 import { DateSeparator, MessageBubble, removeMessage, upsertMessage } from '@/entities/message'
 import { isStaff, useMe, useRealtimeEvent } from '@/entities/session'
-import { DELETED_NAME, UserAvatar, useUser } from '@/entities/user'
+import { DELETED_NAME, isUserResolved, UserAvatar, useUser } from '@/entities/user'
 import { AddMemberModal, useChatManage } from '@/features/chat-manage'
 import { Composer, ComposerBlocked } from '@/features/message-compose'
 import { MessageMenu, useEditMessage } from '@/features/message-actions'
 import { useBlockActions } from '@/features/block-user'
 import { Avatar, Button, ConfirmDialog, Dropdown, EmptyState, IconButton, Input, Overline, Spinner, useToast, type MenuEntry } from '@/shared/ui'
-import { AVATAR_TONES, errorText, formatDay, hashString, isSameDay, navigate, plural, useAsync } from '@/shared/lib'
+import { AVATAR_TONES, errorText, formatDay, formatRelative, hashString, isSameDay, navigate, plural, useAsync } from '@/shared/lib'
 
 const senderColor = (id: string) => AVATAR_TONES[hashString(id) % AVATAR_TONES.length][0]
 
@@ -205,10 +205,21 @@ export function ChatWindow({ chatId }: { chatId: UUID }) {
   }
 
   const chat = chatData
-  const { title, peer, members } = useChatTitle(chat ?? { id: chatId, type: 0, title: null })
+  const { title, peerId, peer, members } = useChatTitle(chat ?? { id: chatId, type: 0, title: null })
   const myRole = members?.find((m) => m.user_id === me.id)?.role ?? ChatMemberRole.USER
   const group = !!chat && isGroup(chat)
-  const restricted = !group && !!peer && !isFullProfile(peer)
+  const peerResolved = !!peerId && isUserResolved(peerId)
+  const peerFull = !!peer && isFullProfile(peer)
+  const restricted = !group && peerResolved && !!peer && (!peerFull || peer.can_message === false)
+
+  const peerPresence = (() => {
+    if (!peer) return 'личный чат'
+    if (!peerResolved || !peerFull) return `@${peer.username}`
+    if (peer.is_online === true) return `@${peer.username} · в сети`
+    if (peer.is_online === false && peer.last_seen_at) return `@${peer.username} · был(а) ${formatRelative(peer.last_seen_at)}`
+    if (peer.is_online === null) return `@${peer.username} · статус скрыт`
+    return `@${peer.username}`
+  })()
 
   if (error)
     return (
@@ -232,11 +243,11 @@ export function ChatWindow({ chatId }: { chatId: UUID }) {
     <div className="flex h-screen min-w-0 flex-1">
       <section className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-[68px] shrink-0 items-center gap-3 border-b border-line-subtle bg-bg-base pr-4 pl-5">
-          {group ? <Avatar square name={title} seed={chatId} size="md" /> : <UserAvatar user={peer} size="md" />}
+          {group ? <Avatar square name={title} seed={chatId} size="md" /> : <UserAvatar user={peer} size="md" online={peerFull ? !!peer.is_online : undefined} />}
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-body font-medium text-fg-default">{title}</span>
             <span className="truncate font-mono text-caption text-fg-faint">
-              {group ? `${members?.length ?? '…'} ${plural(members?.length ?? 0, ['участник', 'участника', 'участников'])}` : peer ? `@${peer.username}` : 'личный чат'}
+              {group ? `${members?.length ?? '…'} ${plural(members?.length ?? 0, ['участник', 'участника', 'участников'])}` : peerPresence}
             </span>
           </div>
           {group ? (

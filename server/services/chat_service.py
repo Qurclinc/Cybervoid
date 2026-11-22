@@ -10,12 +10,13 @@ from schemas import (
     ChatCreate, ChatUpdate, ChatCreatePublic,
     ChatMemberCreate, ChatMemberRemove, ChatMemberPublic, ChatMemberUpdate
 )
-from crud import crud_chat, crud_chat_member, crud_user, crud_attachment
+from crud import crud_chat, crud_chat_member, crud_user, crud_attachment, crud_block, crud_friendship
 from .media_service import media_service
-from core.enums import ChatType, ChatMemberRole
+from core.enums import ChatType, ChatMemberRole, MessagePrivacy, FriendshipStatus
 from core.exceptions import (
     NoPermission, UserNotFound, UserNotInChat, UserAlreadyInChat, 
-    ChatAlreadyExists, ChatException, ChatNotFoundError, PrivateChatError
+    ChatAlreadyExists, ChatException, ChatNotFoundError, PrivateChatError,
+    UserIsBlocked, MessagePrivacyRestricted
 )
 
 class ChatService:
@@ -62,6 +63,8 @@ class ChatService:
         Исключения:
             ChatAlreadyExists: Чат уже существует
             ChatException: Нельзя создать пустой чат с самим собой
+            UserIsBlocked: Собеседник добавил отправителя в чёрный список
+            MessagePrivacyRestricted: Собеседник ограничил круг лиц, которые могут ему писать
             
         Возвращает:
             Chat: Созданный чат
@@ -80,10 +83,21 @@ class ChatService:
             others = valid_users[:1]
             
             # Проверка что второй пользователь для личного чата вообще существует
-            if not await crud_user.read(others[0], session):
+            other_user = await crud_user.read(others[0], session)
+            if not other_user:
                 raise UserNotFound()
             if (await crud_chat.get_private_chat(requester.id, others[0], session)):
                 raise ChatAlreadyExists()
+            
+            # Проверка чёрного списка и модификатора доступа на входящие сообщения
+            if await crud_block.read(other_user.id, requester.id, session):
+                raise UserIsBlocked()
+            if other_user.privacy_messages == MessagePrivacy.NOBODY:
+                raise MessagePrivacyRestricted()
+            if other_user.privacy_messages == MessagePrivacy.FRIENDS:
+                rel = await crud_friendship.get_relationship(requester.id, other_user.id, session)
+                if not (rel and rel.status == FriendshipStatus.ACCEPTED):
+                    raise MessagePrivacyRestricted()
         else:
             # Несуществующих пользователей просто пропускаем
             existing = set(await crud_user.read_existing_ids(valid_users, session))

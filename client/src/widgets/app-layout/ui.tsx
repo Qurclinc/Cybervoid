@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { useMe, useRealtimeStatus } from '@/entities/session'
+import { isStaff, useMe, useRealtimeStatus } from '@/entities/session'
 import { UserAvatar } from '@/entities/user'
 import { useRelations } from '@/entities/friendship'
 import { totalUnread, useChatActivity } from '@/entities/chat'
@@ -46,6 +46,7 @@ export function Sidebar({ collapsed = false }: { collapsed?: boolean }) {
     { to: '/friends', label: 'Друзья', icon: 'users', badge: relations.incoming.length },
     { to: '/chats', label: 'Сообщения', icon: 'message-circle', badge: totalUnread(activity) },
     { to: '/settings', label: 'Настройки', icon: 'settings' },
+    ...(isStaff(me) ? [{ to: '/admin', label: 'Админка', icon: 'bar-chart-3' as const }] : []),
   ]
   const compose = () => navigate(`/users/${me.id}?compose=1`)
   return (

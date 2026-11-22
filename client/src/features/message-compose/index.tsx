@@ -17,7 +17,7 @@ interface ComposerProps {
   onEditSubmit?: (text: string) => Promise<void>
   onEditCancel?: () => void
   onSent: (m: MessagePublic) => void
-  /** Сервер отказал в отправке (заблокирован) */
+  /** Сервер отказал в отправке (заблокирован или ограничено приватностью) */
   onForbidden: () => void
 }
 
@@ -86,7 +86,8 @@ export function Composer({ chatId, editing, onEditSubmit, onEditCancel, onSent, 
       }
       setText('')
     } catch (e) {
-      if (!editing && (e as { status?: number }).status === 400 && !ready.length) onForbidden()
+      const status = (e as { status?: number }).status
+      if (!editing && (status === 403 || (status === 400 && !ready.length))) onForbidden()
       else toast('error', editing ? 'Не удалось изменить' : 'Не удалось отправить', errorText(e))
     } finally {
       setSending(false)

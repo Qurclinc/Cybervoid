@@ -31,3 +31,9 @@ export type { PostPublic, PostCreatePublic, PostUpdate } from './post'
 export type { CommentPublic, CommentCreatePublic, CommentUpdate } from './comment'
 export type { FriendshipPublic, FriendRequestsPublic } from './friendship'
 export type { BlockPublic } from './block'
+export type {
+  DailyStatPoint,
+  DashboardTotals,
+  DashboardStatistics,
+  DashboardStatisticsParams,
+} from './admin'

@@ -104,37 +104,22 @@ export function ProfileForm() {
 }
 
 /**
- * Приватность. API не отдаёт текущие значения privacy_* в UserPublic, поэтому последнее
- * сохранённое значение запоминается на устройстве (по умолчанию на бэкенде — «Все»)
+ * Приватность. Значения приходят напрямую с бэкенда в /user/me и обновляются через PUT /user/me
  */
-const STORAGE = 'cv:privacy'
-function readStored(userId: string): { privacy_messages: MessagePrivacy; privacy_status: StatusPrivacy } {
-  try {
-    const raw = localStorage.getItem(`${STORAGE}:${userId}`)
-    if (raw) return JSON.parse(raw)
-  } catch {
-    // недоступно хранилище — значения по умолчанию
-  }
-  return { privacy_messages: MessagePrivacy.EVERYONE, privacy_status: StatusPrivacy.EVERYONE }
-}
-
 export function usePrivacy() {
-  const { user } = useSession()
+  const { user, setUser } = useSession()
   const toast = useToast()
-  const [value, setValue] = useState(() => readStored(user?.id ?? ''))
   const [saving, setSaving] = useState<string | null>(null)
+  const value = {
+    privacy_messages: user?.privacy_messages ?? MessagePrivacy.EVERYONE,
+    privacy_status: user?.privacy_status ?? StatusPrivacy.EVERYONE,
+  }
   const update = async (patch: Partial<typeof value>) => {
     const key = Object.keys(patch)[0]
     setSaving(key)
     try {
-      await usersApi.updateMe(patch)
-      const next = { ...value, ...patch }
-      setValue(next)
-      try {
-        localStorage.setItem(`${STORAGE}:${user?.id}`, JSON.stringify(next))
-      } catch {
-        // не критично
-      }
+      const updated = await usersApi.updateMe(patch)
+      setUser(updated)
       toast('success', 'Настройки сохранены')
     } catch (e) {
       toast('error', 'Не удалось сохранить', errorText(e))

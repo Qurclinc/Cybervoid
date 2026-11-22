@@ -4,13 +4,13 @@ import uuid
 from uuid6 import uuid7
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import types, select, insert, and_, literal, exists
+from sqlalchemy import types, select, insert, and_, or_, literal, exists
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.attributes import set_committed_value
 
 from .crud import CRUD
-from core.enums import ChatType
-from db.models import Message, ChatMember, Block, Chat, Attachment
+from core.enums import ChatType, MessagePrivacy, FriendshipStatus
+from db.models import Message, ChatMember, Block, Chat, Attachment, User, Friendship
 from schemas import MessageCreate, AttachmentCreate
 
 class CrudMessages(CRUD[Message]):
@@ -18,33 +18,6 @@ class CrudMessages(CRUD[Message]):
     
     def __init__(self):
         super().__init__(Message)
-    
-    # async def create(
-    #     self,
-    #     message_create: MessageCreate,
-    #     session: AsyncSession
-    # ) -> Message | None:
-    #     """Атомарная обобщённая операция создания записи сообщения в базе данных
-
-    #     Аргументы:
-    #         message_create (MessageCreate): Pydantic-схема, на основе которой создаётся сообщение для записи в БД
-    #         session (AsyncSession): Сессия для работы с БД
-
-    #     Исключения:
-    #         exc.IntegrityError: Поднимает ошибку целостности данных на уровень выше
-
-    #     Возвращает:
-    #         Message | None: Созданное сообщение или None (в случае исключения)
-    #     """
-    #     message = Message(**message_create.model_dump())
-    #     try:
-    #         session.add(message)
-    #         await session.commit()
-    #         await session.refresh(message)
-    #     except exc.SQLAlchemyError:
-    #         await session.rollback()
-    #         return None
-    #     return message
     
     async def create_optimized(
         self,
@@ -91,6 +64,43 @@ class CrudMessages(CRUD[Message]):
             )
         )
         
+        # Проверка модификатора доступа privacy_messages у собеседника в личном чате
+        is_friend_query = (
+            select(1)
+            .where(
+                Friendship.status == FriendshipStatus.ACCEPTED,
+                or_(
+                    and_(
+                        Friendship.requester_id == message_create.sender_id,
+                        Friendship.addressee_id == User.id
+                    ),
+                    and_(
+                        Friendship.requester_id == User.id,
+                        Friendship.addressee_id == message_create.sender_id
+                    )
+                )
+            )
+        )
+        
+        is_privacy_restricted_query = (
+            select(1)
+            .select_from(Chat)
+            .join(ChatMember, ChatMember.chat_id == Chat.id)
+            .join(User, User.id == ChatMember.user_id)
+            .where(
+                Chat.id == message_create.chat_id,
+                Chat.type == ChatType.PRIVATE,
+                ChatMember.user_id != message_create.sender_id,
+                or_(
+                    User.privacy_messages == MessagePrivacy.NOBODY,
+                    and_(
+                        User.privacy_messages == MessagePrivacy.FRIENDS,
+                        ~exists(is_friend_query)
+                    )
+                )
+            )
+        )
+        
         # Сбор для select_from
         select_stmt = (
             select(
@@ -101,7 +111,8 @@ class CrudMessages(CRUD[Message]):
             )
             .where(
                 exists(is_member_query),
-                ~exists(is_blocked_query)
+                ~exists(is_blocked_query),
+                ~exists(is_privacy_restricted_query)
             )
         )
         
